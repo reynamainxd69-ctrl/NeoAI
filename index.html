@@ -208,4 +208,943 @@
     </header>
 
     <!-- Hauptinhalt -->
-    <main class="flex-1 max-w-5
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+        <!-- Schritt-Leiste -->
+        <nav aria-label="Ablaufschritte" class="bg-[#09090b] rounded-2xl p-3.5 sm:p-4 border border-zinc-800/90 no-print">
+            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <li id="stepNav1" class="flex items-center gap-3 p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/40 transition">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white truncate">Handschrift erfassen</p>
+                        <p class="text-[11px] text-indigo-300 truncate">Foto laden & entziffern</p>
+                    </div>
+                </li>
+                <li id="stepNav2" class="flex items-center gap-3 p-2.5 rounded-xl bg-[#111114] border border-zinc-800 transition">
+                    <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-400 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-zinc-300 truncate">Text prüfen & bewerten</p>
+                        <p class="text-[11px] text-zinc-500 truncate">Korrigieren & Form wählen</p>
+                    </div>
+                </li>
+                <li id="stepNav3" class="flex items-center gap-3 p-2.5 rounded-xl bg-[#111114] border border-zinc-800 transition">
+                    <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-400 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-zinc-300 truncate">Aufsatz-Feedback</p>
+                        <p class="text-[11px] text-zinc-500 truncate">Stärken, Tipps & Stil</p>
+                    </div>
+                </li>
+            </ol>
+        </nav>
+
+        <!-- SCHRITT 1: Foto-Upload & Handschrift-Erkennung -->
+        <section id="step1Section" class="bg-[#09090b] rounded-2xl border border-zinc-800/90 overflow-hidden no-print">
+            <div class="p-5 sm:p-6 border-b border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Schritt 1</span>
+                    <h1 class="text-lg sm:text-xl font-bold text-white mt-0.5">Handschriftlichen Aufsatz hochladen & entziffern</h1>
+                </div>
+                <button type="button" onclick="window.loadDemoHandwriting()" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition cursor-pointer shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-cyan-400"></i>
+                    <span>Demo-Handschrift testen</span>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6">
+                <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="relative border-2 border-dashed border-zinc-800 hover:border-indigo-500/70 rounded-2xl p-6 sm:p-9 text-center bg-[#111114]/70 transition cursor-pointer">
+                    <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="window.handleFiles(event)">
+
+                    <div id="uploadPrompt" class="space-y-3">
+                        <div class="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto text-2xl">
+                            <i class="fa-solid fa-camera"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm sm:text-base font-semibold text-white">Foto(s) hier ablegen oder antippen zum Auswählen</p>
+                            <p class="text-xs text-zinc-400 mt-1">Einzelne oder mehrere Seiten (JPG, PNG, WEBP) – durchgestrichene Wörter werden ignoriert</p>
+                        </div>
+                    </div>
+
+                    <div id="imagePreviewContainer" class="hidden space-y-4" onclick="event.stopPropagation()">
+                        <div id="previewGallery" class="flex flex-wrap items-center justify-center gap-4 max-h-80 overflow-y-auto p-3 rounded-xl border border-zinc-800 bg-black/80"></div>
+                        <p id="pageCountLabel" class="text-xs font-medium text-zinc-400"></p>
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button type="button" onclick="document.getElementById('fileInput').click()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#111114] hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition cursor-pointer">
+                                <i class="fa-solid fa-images mr-1.5"></i>Bilder wählen
+                            </button>
+                            <button type="button" id="recognizeBtn" onclick="window.runHandwritingRecognition()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/60 transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-eye"></i>
+                                <span>Handschrift jetzt entziffern</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ladezustand Schritt 1 -->
+                <div id="ocrLoading" class="hidden mt-5 p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center gap-3.5">
+                    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                    <div>
+                        <p class="text-sm font-bold text-indigo-200">NeoKI entziffert die Handschrift Zeile für Zeile...</p>
+                        <p class="text-xs text-indigo-300/80">Durchgestrichene Stellen werden ausgelassen, unsichere Wörter als [unklar: ...] markiert.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCHRITT 2: Erkannten Text prüfen & Aufsatz bewerten -->
+        <section id="step2Section" class="bg-[#09090b] rounded-2xl border border-zinc-800/90 overflow-hidden no-print">
+            <div class="p-5 sm:p-6 border-b border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Schritt 2</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Erkannten Text prüfen & Aufsatz bewerten</h2>
+                </div>
+                <button type="button" onclick="window.copyRecognizedText()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111114] hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition cursor-pointer">
+                    <i class="fa-regular fa-copy mr-1.5"></i>Text kopieren
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- Hinweis bei [unklar: ...] Stellen -->
+                <div id="unclearBanner" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+                        <div class="text-xs sm:text-sm text-amber-100">
+                            <p class="font-bold">Unsichere Stellen im Text gefunden</p>
+                            <p class="text-amber-200/80 mt-0.5">Wörter mit <code class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs">[unklar: ...]</code> kannst du vor der Bewertung direkt im Textfeld korrigieren.</p>
+                        </div>
+                    </div>
+                    <div id="unclearTags" class="flex flex-wrap gap-1.5 pl-6"></div>
+                </div>
+
+                <!-- Editierbares Textfeld + Wortzähler -->
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="recognizedTextArea" class="text-xs font-semibold text-zinc-300">
+                            Erkannter bzw. bearbeitbarer Aufsatztext
+                        </label>
+                        <span id="wordCountLabel" class="text-xs font-semibold text-cyan-400">0 Wörter</span>
+                    </div>
+                    <textarea
+                        id="recognizedTextArea"
+                        rows="9"
+                        oninput="window.updateWordCount()"
+                        placeholder="Hier erscheint der entzifferte Text aus Schritt 1 – oder du schreibst / fügst deinen Aufsatz direkt hier ein..."
+                        class="w-full rounded-xl border border-zinc-800 notebook-lines px-4 py-2.5 text-sm sm:text-base text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    ></textarea>
+                </div>
+
+                <!-- Aufsatzform & Klassenstufe -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="essayTypeSelect" class="block text-xs font-bold text-zinc-300 mb-1.5">
+                            <i class="fa-solid fa-book-open text-indigo-400 mr-1.5"></i>Aufsatzform
+                        </label>
+                        <select id="essayTypeSelect" class="w-full rounded-xl border border-zinc-800 bg-[#111114] px-3.5 py-2.5 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Erörterung">Erörterung</option>
+                            <option value="Inhaltsangabe">Inhaltsangabe</option>
+                            <option value="Interpretation">Interpretation</option>
+                            <option value="Charakterisierung">Charakterisierung</option>
+                            <option value="Freier Aufsatz">Freier Aufsatz</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="gradeLevelSelect" class="block text-xs font-bold text-zinc-300 mb-1.5">
+                            <i class="fa-solid fa-graduation-cap text-cyan-400 mr-1.5"></i>Klassenstufe
+                        </label>
+                        <select id="gradeLevelSelect" class="w-full rounded-xl border border-zinc-800 bg-[#111114] px-3.5 py-2.5 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Klasse 5–6">Klasse 5–6</option>
+                            <option value="Klasse 7–8">Klasse 7–8</option>
+                            <option value="Klasse 9–10" selected>Klasse 9–10</option>
+                            <option value="Oberstufe (EF–Q2)">Oberstufe (EF–Q2)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Bewerten-Button -->
+                <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <p class="text-xs text-zinc-400">
+                        <i class="fa-solid fa-circle-check text-cyan-400 mr-1"></i>
+                        NeoKI liefert strukturiertes Feedback ohne den Aufsatz komplett neu zu schreiben.
+                    </p>
+                    <button type="button" id="evaluateBtn" onclick="window.runEssayEvaluation()" class="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white shadow-lg shadow-indigo-950/60 transition flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                        <i class="fa-solid fa-spell-check"></i>
+                        <span>Aufsatz bewerten</span>
+                    </button>
+                </div>
+
+                <!-- Ladezustand Schritt 2 -->
+                <div id="evaluateLoading" class="hidden p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center gap-3.5">
+                    <div class="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                    <div>
+                        <p class="text-sm font-bold text-cyan-200">NeoKI erstellt das strukturierte Aufsatz-Feedback...</p>
+                        <p class="text-xs text-cyan-300/80">Gesamteindruck, Stärken, Verbesserungspotenzial sowie Sprache & Stil werden ausgewertet.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCHRITT 3: Strukturiertes Aufsatz-Feedback -->
+        <section id="step3Section" class="hidden space-y-6">
+            <div class="bg-[#09090b] rounded-2xl border border-zinc-800/90 p-5 sm:p-6 print-card space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Schritt 3 – Auswertung</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">NeoKI Feedback-Bericht</h2>
+                        <p id="feedbackMeta" class="text-xs text-zinc-400 mt-1"></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <button type="button" onclick="window.copyFeedbackSummary()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111114] hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer">
+                            <i class="fa-regular fa-clipboard mr-1.5"></i>Feedback kopieren
+                        </button>
+                        <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#111114] hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer">
+                            <i class="fa-solid fa-print mr-1.5"></i>Drucken
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Gesamteindruck & optionale Noten-Orientierung -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-[#111114] border border-zinc-800 space-y-2.5 print-card">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-star text-amber-400"></i>
+                            <span>Gesamteindruck</span>
+                        </h3>
+                        <span id="feedbackGradeBadge" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-cyan-300 border border-indigo-500/30"></span>
+                    </div>
+                    <p id="feedbackOverall" class="text-sm text-zinc-200 leading-relaxed"></p>
+                </div>
+
+                <!-- Stärken & Verbesserungspotenzial -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 sm:p-5 rounded-2xl bg-[#111114] border border-zinc-800 space-y-2.5 print-card">
+                        <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-plus"></i>
+                            <span>Stärken</span>
+                        </h3>
+                        <ul id="feedbackStrengths" class="space-y-2 text-sm text-zinc-200 leading-relaxed"></ul>
+                    </div>
+
+                    <div class="p-4 sm:p-5 rounded-2xl bg-[#111114] border border-zinc-800 space-y-2.5 print-card">
+                        <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            <span>Verbesserungspotenzial</span>
+                        </h3>
+                        <ul id="feedbackImprovements" class="space-y-2 text-sm text-zinc-200 leading-relaxed"></ul>
+                    </div>
+                </div>
+
+                <!-- Sprache & Stil -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-[#111114] border border-zinc-800 space-y-2.5 print-card">
+                    <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-nib"></i>
+                        <span>Sprache & Stil</span>
+                    </h3>
+                    <p id="feedbackLanguageStyle" class="text-sm text-zinc-200 leading-relaxed"></p>
+                    <ul id="feedbackLanguageExamples" class="space-y-1.5 pt-1 text-xs sm:text-sm text-zinc-300"></ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-[#09090b] border-t border-zinc-800/90 mt-10 py-5 px-4 sm:px-6 no-print">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
+            <span class="font-bold text-white">NeoKI</span>
+            <span>Bitte lade keine persönlichen Daten oder Klarnamen hoch.</span>
+        </div>
+    </footer>
+
+    <!-- Verstecktes Canvas für die Demo-Handschrift -->
+    <canvas id="demoCanvas" width="960" height="540" class="hidden"></canvas>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // =========================================================================
+            // 1. KONFIGURATION & ZUSTAND (KEY LIEGT SICHER IN VERCEL /api/htr)
+            // =========================================================================
+            const API_ROUTE = "/api/htr";
+            const TEACHER_PASSCODE = "LEHRER";
+
+            let uploadedPages = [];
+            let teacherUnlocked = false;
+            let latestFeedback = null;
+
+            // =========================================================================
+            // 2. TOAST-MELDUNGEN, SCHRITTE & ZWISCHENABLAGE
+            // =========================================================================
+            function showToast(message, type) {
+                const container = document.getElementById("toastContainer");
+                if (!container) return;
+
+                const styles = {
+                    info: "bg-[#111114] border-zinc-700 text-zinc-100",
+                    success: "bg-emerald-950/95 border-emerald-500/40 text-emerald-100",
+                    warning: "bg-amber-950/95 border-amber-500/40 text-amber-100",
+                    error: "bg-rose-950/95 border-rose-500/40 text-rose-100"
+                };
+
+                const icons = {
+                    info: "fa-circle-info text-indigo-400",
+                    success: "fa-circle-check text-emerald-400",
+                    warning: "fa-triangle-exclamation text-amber-400",
+                    error: "fa-circle-xmark text-rose-400"
+                };
+
+                const tone = styles[type] ? type : "info";
+                const toast = document.createElement("div");
+                toast.className = "pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border shadow-2xl text-xs sm:text-sm transition-all duration-300 " + styles[tone];
+
+                const iconEl = document.createElement("i");
+                iconEl.className = "fa-solid " + icons[tone] + " mt-0.5 shrink-0";
+
+                const textEl = document.createElement("div");
+                textEl.className = "flex-1 leading-snug";
+                textEl.textContent = message;
+
+                const closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "text-zinc-400 hover:text-white transition cursor-pointer shrink-0";
+                closeBtn.setAttribute("aria-label", "Hinweis schließen");
+                closeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                closeBtn.onclick = function () {
+                    toast.remove();
+                };
+
+                toast.appendChild(iconEl);
+                toast.appendChild(textEl);
+                toast.appendChild(closeBtn);
+                container.appendChild(toast);
+
+                setTimeout(function () {
+                    if (toast.parentNode) {
+                        toast.remove();
+                    }
+                }, 4800);
+            }
+
+            function setActiveStep(stepNumber) {
+                const configs = [
+                    { id: "stepNav1", badgeClass: stepNumber >= 1 ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400", boxClass: stepNumber === 1 ? "bg-indigo-500/15 border-indigo-500/40" : "bg-[#111114] border-zinc-800", titleClass: stepNumber >= 1 ? "text-white" : "text-zinc-300", subClass: stepNumber === 1 ? "text-indigo-300" : "text-zinc-500" },
+                    { id: "stepNav2", badgeClass: stepNumber >= 2 ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400", boxClass: stepNumber === 2 ? "bg-indigo-500/15 border-indigo-500/40" : "bg-[#111114] border-zinc-800", titleClass: stepNumber >= 2 ? "text-white" : "text-zinc-300", subClass: stepNumber === 2 ? "text-indigo-300" : "text-zinc-500" },
+                    { id: "stepNav3", badgeClass: stepNumber >= 3 ? "bg-cyan-600 text-white" : "bg-zinc-800 text-zinc-400", boxClass: stepNumber === 3 ? "bg-cyan-500/15 border-cyan-500/40" : "bg-[#111114] border-zinc-800", titleClass: stepNumber >= 3 ? "text-white" : "text-zinc-300", subClass: stepNumber === 3 ? "text-cyan-300" : "text-zinc-500" }
+                ];
+
+                configs.forEach(function (cfg, idx) {
+                    const li = document.getElementById(cfg.id);
+                    if (!li) return;
+                    li.className = "flex items-center gap-3 p-2.5 rounded-xl border transition " + cfg.boxClass;
+                    const badge = li.querySelector("span");
+                    if (badge) {
+                        badge.className = "w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 " + cfg.badgeClass;
+                        badge.textContent = String(idx + 1);
+                    }
+                    const texts = li.querySelectorAll("p");
+                    if (texts[0]) texts[0].className = "text-xs font-bold truncate " + cfg.titleClass;
+                    if (texts[1]) texts[1].className = "text-[11px] truncate " + cfg.subClass;
+                });
+            }
+
+            function copyToClipboard(text, successMsg) {
+                if (!text || !text.trim()) {
+                    showToast("Es ist kein Text zum Kopieren vorhanden.", "warning");
+                    return;
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(
+                        function () { showToast(successMsg || "Kopiert.", "success"); },
+                        function () { fallbackCopy(text, successMsg); }
+                    );
+                } else {
+                    fallbackCopy(text, successMsg);
+                }
+            }
+
+            function fallbackCopy(text, successMsg) {
+                const helper = document.createElement("textarea");
+                helper.value = text;
+                helper.style.position = "fixed";
+                helper.style.opacity = "0";
+                document.body.appendChild(helper);
+                helper.select();
+                try {
+                    document.execCommand("copy");
+                    showToast(successMsg || "Kopiert.", "success");
+                } catch (e) {
+                    showToast("Kopieren in diesem Browser nicht möglich.", "error");
+                }
+                document.body.removeChild(helper);
+            }
+
+            // =========================================================================
+            // 3. LEHRER-MODUS (MIT PASSWORT-MODAL)
+            // =========================================================================
+            function updateTeacherUi() {
+                const panel = document.getElementById("teacherPanel");
+                const icon = document.getElementById("teacherLockIcon");
+                const label = document.getElementById("teacherBtnLabel");
+                const dot = document.getElementById("teacherActiveDot");
+
+                if (teacherUnlocked) {
+                    if (panel) panel.classList.remove("hidden");
+                    if (icon) icon.className = "fa-solid fa-unlock text-cyan-400";
+                    if (label) label.textContent = "Lehrer aktiv";
+                    if (dot) dot.classList.remove("hidden");
+                } else {
+                    if (panel) panel.classList.add("hidden");
+                    if (icon) icon.className = "fa-solid fa-lock text-indigo-400";
+                    if (label) label.textContent = "Lehrer-Modus";
+                    if (dot) dot.classList.add("hidden");
+                }
+            }
+
+            function openTeacherModal() {
+                const modal = document.getElementById("teacherAuthModal");
+                const input = document.getElementById("teacherPasswordInput");
+                const err = document.getElementById("teacherAuthError");
+                if (err) err.classList.add("hidden");
+                if (input) input.value = "";
+                if (modal) modal.classList.remove("hidden");
+                setTimeout(function () {
+                    if (input) input.focus();
+                }, 40);
+            }
+
+            window.closeTeacherModal = function () {
+                const modal = document.getElementById("teacherAuthModal");
+                const input = document.getElementById("teacherPasswordInput");
+                const err = document.getElementById("teacherAuthError");
+                if (modal) modal.classList.add("hidden");
+                if (input) input.value = "";
+                if (err) err.classList.add("hidden");
+            };
+
+            window.togglePasswordVisibility = function () {
+                const input = document.getElementById("teacherPasswordInput");
+                const icon = document.getElementById("passwordEyeIcon");
+                if (!input) return;
+                if (input.type === "password") {
+                    input.type = "text";
+                    if (icon) icon.className = "fa-regular fa-eye-slash";
+                } else {
+                    input.type = "password";
+                    if (icon) icon.className = "fa-regular fa-eye";
+                }
+            };
+
+            window.unlockTeacherMode = function (event) {
+                if (event) event.preventDefault();
+                const input = document.getElementById("teacherPasswordInput");
+                const err = document.getElementById("teacherAuthError");
+                const entered = input ? input.value : "";
+
+                if (entered === TEACHER_PASSCODE) {
+                    teacherUnlocked = true;
+                    updateTeacherUi();
+                    window.closeTeacherModal();
+                    showToast("Lehrer-Modus entsperrt.", "success");
+                } else {
+                    if (err) err.classList.remove("hidden");
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
+                }
+            };
+
+            window.lockTeacherMode = function () {
+                teacherUnlocked = false;
+                updateTeacherUi();
+                showToast("Lehrer-Modus gesperrt.", "info");
+            };
+
+            window.toggleTeacherMode = function () {
+                if (teacherUnlocked) {
+                    const panel = document.getElementById("teacherPanel");
+                    if (panel) {
+                        panel.classList.toggle("hidden");
+                    }
+                } else {
+                    openTeacherModal();
+                }
+            };
+
+            // =========================================================================
+            // 4. BILD-UPLOAD, DRAG & DROP UND DEMO-HANDSCHRIFT
+            // =========================================================================
+            function renderPreviews() {
+                const promptEl = document.getElementById("uploadPrompt");
+                const previewContainer = document.getElementById("imagePreviewContainer");
+                const gallery = document.getElementById("previewGallery");
+                const countLabel = document.getElementById("pageCountLabel");
+
+                if (!uploadedPages.length) {
+                    if (promptEl) promptEl.classList.remove("hidden");
+                    if (previewContainer) previewContainer.classList.add("hidden");
+                    if (gallery) gallery.innerHTML = "";
+                    return;
+                }
+
+                if (promptEl) promptEl.classList.add("hidden");
+                if (previewContainer) previewContainer.classList.remove("hidden");
+                if (gallery) {
+                    gallery.innerHTML = "";
+                    uploadedPages.forEach(function (page, idx) {
+                        const card = document.createElement("div");
+                        card.className = "relative group bg-[#111114] p-2 rounded-xl border border-zinc-800";
+
+                        const img = document.createElement("img");
+                        img.src = page.dataUrl;
+                        img.alt = "Seite " + (idx + 1);
+                        img.className = "h-44 sm:h-52 w-auto object-contain rounded-lg";
+
+                        const badge = document.createElement("span");
+                        badge.className = "mt-1.5 block text-[11px] font-semibold text-zinc-400 text-center";
+                        badge.textContent = page.name || ("Seite " + (idx + 1));
+
+                        card.appendChild(img);
+                        card.appendChild(badge);
+                        gallery.appendChild(card);
+                    });
+                }
+
+                if (countLabel) {
+                    countLabel.textContent = uploadedPages.length === 1
+                        ? "1 Seite bereit zur Erkennung"
+                        : uploadedPages.length + " Seiten bereit zur Erkennung";
+                }
+            }
+
+            function readImageFiles(fileList) {
+                const files = Array.prototype.slice.call(fileList || []).filter(function (f) {
+                    return f && f.type && f.type.indexOf("image/") === 0;
+                });
+
+                if (!files.length) {
+                    showToast("Bitte wähle eine oder mehrere Bilddateien (JPG, PNG, WEBP) aus.", "warning");
+                    return;
+                }
+
+                const readers = files.map(function (file) {
+                    return new Promise(function (resolve, reject) {
+                        const reader = new FileReader();
+                        reader.onload = function () {
+                            resolve({
+                                name: file.name,
+                                mimeType: file.type || "image/jpeg",
+                                dataUrl: String(reader.result || "")
+                            });
+                        };
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+                });
+
+                Promise.all(readers).then(function (pages) {
+                    uploadedPages = pages;
+                    renderPreviews();
+                    setActiveStep(1);
+                    showToast(pages.length === 1 ? "Bild geladen." : pages.length + " Bilder geladen.", "success");
+                }).catch(function () {
+                    showToast("Beim Laden des Bildes ist ein Fehler aufgetreten.", "error");
+                });
+            }
+
+            window.handleFiles = function (event) {
+                if (event && event.target && event.target.files) {
+                    readImageFiles(event.target.files);
+                    event.target.value = "";
+                }
+            };
+
+            function setupDropZone() {
+                const dropZone = document.getElementById("dropZone");
+                if (!dropZone) return;
+
+                ["dragenter", "dragover"].forEach(function (evName) {
+                    dropZone.addEventListener(evName, function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropZone.classList.add("drag-active");
+                    });
+                });
+
+                ["dragleave", "drop"].forEach(function (evName) {
+                    dropZone.addEventListener(evName, function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropZone.classList.remove("drag-active");
+                    });
+                });
+
+                dropZone.addEventListener("drop", function (e) {
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                        readImageFiles(e.dataTransfer.files);
+                    }
+                });
+            }
+
+            window.loadDemoHandwriting = function () {
+                const canvas = document.getElementById("demoCanvas");
+                if (!canvas || !canvas.getContext) return;
+                const ctx = canvas.getContext("2d");
+
+                ctx.fillStyle = "#faf7f0";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.lineWidth = 1;
+                for (let y = 85; y < canvas.height - 30; y += 44) {
+                    ctx.beginPath();
+                    ctx.moveTo(45, y);
+                    ctx.lineTo(canvas.width - 45, y);
+                    ctx.stroke();
+                }
+
+                ctx.strokeStyle = "#fca5a5";
+                ctx.beginPath();
+                ctx.moveTo(95, 35);
+                ctx.lineTo(95, canvas.height - 25);
+                ctx.stroke();
+
+                ctx.fillStyle = "#1e293b";
+                ctx.font = "600 30px 'Caveat', cursive";
+
+                const lines = [
+                    "Sollten Schulen Hausaufgaben abschaffen?",
+                    "Hausaufgaben helfen dabei, den Unterrichtsstoff zu festigen.",
+                    "Durch eigenes Üben merken wir schnell, was noch unklar ist.",
+                    "Andererseits bleibt am Nachmittag oft wenig Zeit für Hobbys",
+                    "und Erholung. Insgesamt sind kürzere, sinnvolle Aufgaben",
+                    "ein guter Kompromiss für Schülerinnen und Schüler."
+                ];
+
+                lines.forEach(function (line, idx) {
+                    ctx.fillText(line, 115, 78 + idx * 44);
+                });
+
+                const demoDataUrl = canvas.toDataURL("image/png");
+                uploadedPages = [{
+                    name: "Demo-Aufsatz.png",
+                    mimeType: "image/png",
+                    dataUrl: demoDataUrl
+                }];
+                renderPreviews();
+                setActiveStep(1);
+                showToast("Demo-Handschrift geladen. Klicke auf „Handschrift jetzt entziffern“.", "info");
+            };
+
+            // =========================================================================
+            // 5. WORTZÄHLER & UNKLARE STELLEN
+            // =========================================================================
+            window.updateWordCount = function () {
+                const area = document.getElementById("recognizedTextArea");
+                const label = document.getElementById("wordCountLabel");
+                const text = area ? area.value : "";
+
+                const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean) : [];
+                if (label) {
+                    label.textContent = words.length + (words.length === 1 ? " Wort" : " Wörter");
+                }
+
+                const banner = document.getElementById("unclearBanner");
+                const tagsBox = document.getElementById("unclearTags");
+                const matches = text.match(/\[unklar:\s*[^\]]*\]/gi) || [];
+
+                if (banner && tagsBox) {
+                    if (matches.length > 0) {
+                        banner.classList.remove("hidden");
+                        tagsBox.innerHTML = "";
+                        matches.forEach(function (m) {
+                            const chip = document.createElement("span");
+                            chip.className = "px-2 py-0.5 rounded-md text-xs font-mono bg-amber-500/20 text-amber-200 border border-amber-500/30";
+                            chip.textContent = m;
+                            tagsBox.appendChild(chip);
+                        });
+                    } else {
+                        banner.classList.add("hidden");
+                        tagsBox.innerHTML = "";
+                    }
+                }
+            };
+
+            window.copyRecognizedText = function () {
+                const area = document.getElementById("recognizedTextArea");
+                copyToClipboard(area ? area.value : "", "Text in die Zwischenablage kopiert.");
+            };
+
+            // =========================================================================
+            // 6. SERVER-ROUTE /api/htr (HANDSCHRIFT & AUFZATZ-BEWERTUNG)
+            // =========================================================================
+            async function callServerApi(payload) {
+                const response = await fetch(API_ROUTE, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json().catch(function () {
+                    return {};
+                });
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Anfrage an den Server fehlgeschlagen.");
+                }
+
+                return data;
+            }
+
+            window.runHandwritingRecognition = async function () {
+                if (!uploadedPages.length) {
+                    showToast("Bitte lade zuerst ein Bild hoch oder nutze die Demo-Handschrift.", "warning");
+                    return;
+                }
+
+                const btn = document.getElementById("recognizeBtn");
+                const loading = document.getElementById("ocrLoading");
+                const area = document.getElementById("recognizedTextArea");
+
+                if (btn) btn.disabled = true;
+                if (loading) loading.classList.remove("hidden");
+
+                try {
+                    const ocrPrompt =
+                        "Entziffere den handgeschriebenen Text Zeile für Zeile so genau wie möglich. " +
+                        "Ignoriere durchgestrichene Wörter oder Zeilen vollständig. " +
+                        "Markiere unleserliche oder sehr unsichere Stellen als [unklar: vermutetes Wort]. " +
+                        "Gib nur den erkannten Text ohne Kommentar zurück.";
+
+                    const pageTexts = [];
+                    for (let i = 0; i < uploadedPages.length; i++) {
+                        const page = uploadedPages[i];
+                        const res = await callServerApi({
+                            mode: "ocr",
+                            imageBase64: page.dataUrl,
+                            mimeType: page.mimeType || "image/jpeg",
+                            prompt: ocrPrompt
+                        });
+                        const pageText = (res.text || "").trim();
+                        if (uploadedPages.length > 1) {
+                            pageTexts.push("--- Seite " + (i + 1) + " ---\n" + pageText);
+                        } else {
+                            pageTexts.push(pageText);
+                        }
+                    }
+
+                    const combined = pageTexts.filter(Boolean).join("\n\n").trim();
+                    if (area) {
+                        area.value = combined;
+                    }
+                    window.updateWordCount();
+                    setActiveStep(2);
+                    showToast("Handschrift erfolgreich entziffert.", "success");
+                } catch (err) {
+                    showToast("Handschrift-Erkennung fehlgeschlagen (" + (err && err.message ? err.message : "Unbekannter Fehler") + ").", "error");
+                } finally {
+                    if (btn) btn.disabled = false;
+                    if (loading) loading.classList.add("hidden");
+                }
+            };
+
+            function parseFeedbackJson(rawText) {
+                const cleaned = String(rawText || "")
+                    .replace(/^```json\s*/i, "")
+                    .replace(/^```\s*/i, "")
+                    .replace(/```$/i, "")
+                    .trim();
+
+                try {
+                    return JSON.parse(cleaned);
+                } catch (e) {
+                    return {
+                        overall: cleaned || "Feedback wurde erstellt.",
+                        strengths: ["Verständliche Grundaussage im Text erkennbar."],
+                        improvements: ["Argumente noch stärker mit konkreten Beispielen belegen."],
+                        languageStyle: "Achte auf abwechslungsreiche Satzanfänge und präzise Formulierungen.",
+                        languageExamples: [],
+                        gradeHint: ""
+                    };
+                }
+            }
+
+            function renderFeedbackReport(data, essayType, gradeLevel, showGrade) {
+                latestFeedback = data;
+
+                const section = document.getElementById("step3Section");
+                const meta = document.getElementById("feedbackMeta");
+                const overallEl = document.getElementById("feedbackOverall");
+                const gradeBadge = document.getElementById("feedbackGradeBadge");
+                const strengthsList = document.getElementById("feedbackStrengths");
+                const improvementsList = document.getElementById("feedbackImprovements");
+                const langStyleEl = document.getElementById("feedbackLanguageStyle");
+                const langExamplesList = document.getElementById("feedbackLanguageExamples");
+
+                if (meta) {
+                    meta.textContent = essayType + " · " + gradeLevel;
+                }
+                if (overallEl) {
+                    overallEl.textContent = data.overall || "";
+                }
+
+                if (gradeBadge) {
+                    if (showGrade && data.gradeHint) {
+                        gradeBadge.textContent = "Orientierung: " + data.gradeHint;
+                        gradeBadge.classList.remove("hidden");
+                    } else {
+                        gradeBadge.textContent = "";
+                        gradeBadge.classList.add("hidden");
+                    }
+                }
+
+                function fillList(ul, items, dotClass) {
+                    if (!ul) return;
+                    ul.innerHTML = "";
+                    const list = Array.isArray(items) && items.length ? items : ["Keine zusätzlichen Punkte angegeben."];
+                    list.forEach(function (item) {
+                        const li = document.createElement("li");
+                        li.className = "flex items-start gap-2";
+                        const dot = document.createElement("span");
+                        dot.className = "mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 " + dotClass;
+                        const span = document.createElement("span");
+                        span.textContent = item;
+                        li.appendChild(dot);
+                        li.appendChild(span);
+                        ul.appendChild(li);
+                    });
+                }
+
+                fillList(strengthsList, data.strengths, "bg-emerald-400");
+                fillList(improvementsList, data.improvements, "bg-amber-400");
+
+                if (langStyleEl) {
+                    langStyleEl.textContent = data.languageStyle || "";
+                }
+
+                if (langExamplesList) {
+                    langExamplesList.innerHTML = "";
+                    const exList = Array.isArray(data.languageExamples) ? data.languageExamples : [];
+                    exList.forEach(function (ex) {
+                        const li = document.createElement("li");
+                        li.className = "p-2.5 rounded-lg bg-[#09090b] border border-zinc-800/80 text-zinc-300";
+                        li.textContent = ex;
+                        langExamplesList.appendChild(li);
+                    });
+                }
+
+                if (section) {
+                    section.classList.remove("hidden");
+                    section.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+                setActiveStep(3);
+            }
+
+            window.runEssayEvaluation = async function () {
+                const area = document.getElementById("recognizedTextArea");
+                const essayText = area ? area.value.trim() : "";
+
+                if (!essayText) {
+                    showToast("Bitte gib zuerst einen Aufsatztext ein oder entziffere ein Bild.", "warning");
+                    return;
+                }
+
+                const essayType = (document.getElementById("essayTypeSelect") || {}).value || "Erörterung";
+                const gradeLevel = (document.getElementById("gradeLevelSelect") || {}).value || "Klasse 9–10";
+
+                const teacherCriteriaEl = document.getElementById("teacherCriteria");
+                const teacherFocusEl = document.getElementById("teacherFocusArea");
+                const teacherGradeEl = document.getElementById("teacherGradeOrientation");
+
+                const criteria = teacherUnlocked && teacherCriteriaEl ? teacherCriteriaEl.value.trim() : "";
+                const focusArea = teacherUnlocked && teacherFocusEl ? teacherFocusEl.value : "Ausgewogene Gesamtbewertung";
+                const showGrade = teacherUnlocked && teacherGradeEl ? Boolean(teacherGradeEl.checked) : false;
+
+                const btn = document.getElementById("evaluateBtn");
+                const loading = document.getElementById("evaluateLoading");
+
+                if (btn) btn.disabled = true;
+                if (loading) loading.classList.remove("hidden");
+
+                try {
+                    const evalPrompt =
+                        "Du bist ein hilfreicher, fairer Deutsch-Aufsatz-Coach für Schülerinnen und Schüler. " +
+                        "Schreibe den Aufsatz NICHT komplett neu, sondern gib konstruktives, strukturiertes Feedback auf Deutsch. " +
+                        "Aufsatzform: " + essayType + ". Klassenstufe: " + gradeLevel + ". " +
+                        "Schwerpunkt: " + focusArea + ". " +
+                        (criteria ? "Zusätzliche Lehrkraft-Kriterien: " + criteria + ". " : "") +
+                        (showGrade ? "Gib unter 'gradeHint' eine vorsichtige Noten-Orientierung (z. B. 'ca. Note 2–3 (Orientierung)'). " : "Setze 'gradeHint' auf ''. ") +
+                        "Antworte ausschließlich als gültiges JSON mit genau diesen Schlüsseln: " +
+                        "{\"overall\": string, \"strengths\": string[], \"improvements\": string[], \"languageStyle\": string, \"languageExamples\": string[], \"gradeHint\": string}. " +
+                        "\n\nAufsatztext:\n" + essayText;
+
+                    const res = await callServerApi({
+                        mode: "evaluate",
+                        prompt: evalPrompt
+                    });
+
+                    const parsed = parseFeedbackJson(res.text);
+                    renderFeedbackReport(parsed, essayType, gradeLevel, showGrade);
+                    showToast("Aufsatz-Feedback erstellt.", "success");
+                } catch (err) {
+                    showToast("Bewertung fehlgeschlagen (" + (err && err.message ? err.message : "Unbekannter Fehler") + ").", "error");
+                } finally {
+                    if (btn) btn.disabled = false;
+                    if (loading) loading.classList.add("hidden");
+                }
+            };
+
+            window.copyFeedbackSummary = function () {
+                if (!latestFeedback) {
+                    showToast("Es liegt noch kein Feedback vor.", "warning");
+                    return;
+                }
+                const lines = [
+                    "=== NeoKI Feedback-Bericht ===",
+                    "",
+                    "Gesamteindruck:",
+                    latestFeedback.overall || "",
+                    "",
+                    "Stärken:",
+                    ...(latestFeedback.strengths || []).map(function (s) { return "- " + s; }),
+                    "",
+                    "Verbesserungspotenzial:",
+                    ...(latestFeedback.improvements || []).map(function (s) { return "- " + s; }),
+                    "",
+                    "Sprache & Stil:",
+                    latestFeedback.languageStyle || "",
+                    ...(latestFeedback.languageExamples || []).map(function (s) { return "- " + s; })
+                ];
+                if (latestFeedback.gradeHint) {
+                    lines.push("", "Noten-Orientierung: " + latestFeedback.gradeHint);
+                }
+                copyToClipboard(lines.join("\n"), "Feedback-Bericht kopiert.");
+            };
+
+            // =========================================================================
+            // 7. ZURÜCKSETZEN & INITIALISIERUNG
+            // =========================================================================
+            window.resetApp = function () {
+                uploadedPages = [];
+                latestFeedback = null;
+                renderPreviews();
+
+                const area = document.getElementById("recognizedTextArea");
+                if (area) area.value = "";
+                window.updateWordCount();
+
+                const step3 = document.getElementById("step3Section");
+                if (step3) step3.classList.add("hidden");
+
+                setActiveStep(1);
+                showToast("Alles zurückgesetzt.", "info");
+            };
+
+            setupDropZone();
+            updateTeacherUi();
+            window.updateWordCount();
+            setActiveStep(1);
+        })();
+    </script>
+</body>
+</html>
