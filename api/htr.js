@@ -12,14 +12,21 @@ export default async function handler(req, res) {
 
   try {
     const { imageBase64, mimeType = "image/jpeg", prompt } = req.body || {};
-    if (!imageBase64) {
-      return res.status(400).json({ error: "Es wurde kein Bild übertragen." });
-    }
-
-    const cleanBase64 = String(imageBase64).replace(/^data:[^;]+;base64,/, "");
     const instruction =
       prompt ||
       "Entziffere den handgeschriebenen Text auf diesem Bild so genau wie möglich und gib nur den erkannten Text aus.";
+
+    const parts = [{ text: instruction }];
+
+    if (imageBase64) {
+      const cleanBase64 = String(imageBase64).replace(/^data:[^;]+;base64,/, "");
+      parts.push({
+        inlineData: {
+          mimeType,
+          data: cleanBase64,
+        },
+      });
+    }
 
     const model = "gemini-3.5-flash-lite";
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
@@ -33,15 +40,7 @@ export default async function handler(req, res) {
         contents: [
           {
             role: "user",
-            parts: [
-              { text: instruction },
-              {
-                inlineData: {
-                  mimeType,
-                  data: cleanBase64,
-                },
-              },
-            ],
+            parts,
           },
         ],
       }),
