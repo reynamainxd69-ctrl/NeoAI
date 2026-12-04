@@ -21,7 +21,7 @@ export default async function handler(req, res) {
       prompt ||
       "Entziffere den handgeschriebenen Text auf diesem Bild so genau wie möglich und gib nur den erkannten Text aus.";
 
-    const model = "gemini-2.5-flash";
+    const model = "gemini-3.5-flash-lite";
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
       apiKey
     )}`;
