@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeoKI – KI-Assistent für Aufsätze</title>
+    <!-- Tailwind CSS für modernes, responsives Design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Caveat (für Demo-Handschrift-Vorschau) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome für klare UI-Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        hand: ['Caveat', 'cursive'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Tiefschwarzes Theme (Pitch Black / Zinc Dark) */
+        body {
+            background-color: #000000;
+            color: #f4f4f5;
+        }
+        .paper-texture {
+            background-color: #09090b;
+            background-image: linear-gradient(to bottom, transparent 27px, #1f1f23 28px);
+            background-size: 100% 28px;
+            line-height: 28px;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(99, 102, 241, 0.45); }
+            50% { border-color: rgba(34, 211, 238, 0.95); }
+        }
+        .drag-active {
+            animation: pulse-border 1.5s infinite;
+            background-color: #111116 !important;
+        }
+        /* Druckansicht bleibt sauber lesbar auf weißem Papier */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; color: black !important; }
+            .print-full { box-shadow: none !important; border: 1px solid #cbd5e1 !important; background: white !important; color: black !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased bg-black text-zinc-100 selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Benachrichtigungs-Banner (Toast statt alert()) -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Passwort-Modal für den geschützten Lehrer-Modus -->
+    <div id="teacherAuthModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 no-print" onclick="closeTeacherModal(event)">
+        <div class="w-full max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl shadow-black overflow-hidden" onclick="event.stopPropagation()">
+            <div class="p-5 sm:p-6 border-b border-zinc-800/90 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Lehrer-Modus entsperren</h3>
+                        <p class="text-xs text-zinc-400">Geschützter Bereich nur für Lehrkräfte</p>
+                    </div>
+                </div>
+                <button onclick="closeTeacherModal()" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitTeacherPassword(event)" class="p-5 sm:p-6 space-y-4">
+                <div>
+                    <label for="teacherPasswordInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        Lehrer-Passwort eingeben
+                    </label>
+                    <div class="relative">
+                        <input type="password" id="teacherPasswordInput" autocomplete="off" placeholder="Passwort eingeben..." class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <button type="button" onclick="togglePasswordVisibility()" title="Passwort anzeigen/verbergen" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer">
+                            <i id="passwordEyeIcon" class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                    <p id="teacherAuthError" class="hidden mt-2 text-xs text-rose-400 font-medium flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span>Falsches Passwort. Zugriff verweigert.</span>
+                    </p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800/80 text-[11px] text-zinc-400 space-y-1">
+                    <p><strong class="text-zinc-300">Standard-Zugang:</strong> <code class="px-1.5 py-0.5 rounded bg-black text-cyan-400 border border-zinc-800 font-mono">LEHRER2026</code></p>
+                    <p>Tipp für den Ersteller: Du kannst das Passwort direkt im Code bei <code class="text-zinc-300">TEACHER_PASSWORD_HASH</code> ändern.</p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeTeacherModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition cursor-pointer">
+                        Abbrechen
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/60 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-unlock-keyhole"></i>
+                        <span>Entsperren</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Kopfbereich / Navigation -->
+    <header class="bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/90 sticky top-0 z-30 no-print">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-950/60">
+                    <i class="fa-solid fa-feather-pointed text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-xl tracking-tight text-white">Neo<span class="text-indigo-400">KI</span></span>
+                    </div>
+                    <p class="text-xs text-zinc-400 hidden sm:block">Handschrift-Erkennung & Aufsatz-Coach</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="handleTeacherButtonClick()" id="teacherToggleBtn" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer">
+                    <i id="teacherLockIcon" class="fa-solid fa-lock text-indigo-400"></i>
+                    <span id="teacherBtnLabel">Lehrer-Modus</span>
+                    <span id="teacherBadge" class="hidden w-2 h-2 rounded-full bg-cyan-400"></span>
+                </button>
+                <button onclick="resetApp()" title="Alles zurücksetzen" class="p-2.5 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent hover:border-zinc-800 transition cursor-pointer">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Geschütztes Lehrer-Panel (nur nach Passwort-Eingabe sichtbar) -->
+        <div id="teacherPanel" class="hidden bg-zinc-900/95 border-b border-zinc-800">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <i class="fa-solid fa-shield-check mr-1"></i>Lehrkraft verifiziert
+                        </span>
+                        <span class="text-xs text-zinc-400">Einstellungen wirken sich direkt auf die nächste Bewertung aus</span>
+                    </div>
+                    <button onclick="lockTeacherMode()" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Lehrer-Modus sperren</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-2">
+                        <label for="teacherCriteria" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                            <i class="fa-solid fa-sliders text-indigo-400 mr-1"></i>Individuelle Bewertungs-Schwerpunkte der Lehrkraft
+                        </label>
+                        <textarea id="teacherCriteria" rows="2" oninput="updateTeacherBadge()" placeholder="Beispiel: Bitte besonders auf korrekte Kommasetzung bei Nebensätzen, sachlichen Stil (kein 'ich' in der Erörterung) und klare Überleitungen achten." class="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="teacherFocusWeight" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                                <i class="fa-solid fa-scale-balanced text-cyan-400 mr-1"></i>Bewertungs-Fokus
+                            </label>
+                            <select id="teacherFocusWeight" onchange="updateTeacherBadge()" class="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="Ausgewogen (Inhalt & Sprache gleich)">Ausgewogen (Standard)</option>
+                                <option value="Fokus auf Inhalt & Argumentation">Fokus: Inhalt & Argumentation</option>
+                                <option value="Fokus auf Ausdruck, Stil & Rechtschreibung">Fokus: Sprache & Rechtschreibung</option>
+                                <option value="Strenger Oberstufen- / Prüfungsmaßstab">Strenger Prüfungsmaßstab</option>
+                            </select>
+                        </div>
+                        <label class="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer select-none">
+                            <input type="checkbox" id="teacherGradeTendency" checked onchange="updateTeacherBadge()" class="w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-600 focus:ring-indigo-500">
+                            <span>Noten-Orientierung (1–6) anzeigen</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+        <!-- Fortschrittsanzeige (3 Schritte) -->
+        <nav aria-label="Fortschritt" class="bg-zinc-950 rounded-2xl p-4 border border-zinc-800/90 no-print">
+            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <li id="stepIndicator1" class="flex items-center gap-3 p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/40 transition">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white truncate">Aufsatz-Foto hochladen</p>
+                        <p class="text-[11px] text-indigo-300 truncate">Handschrift einlesen</p>
+                    </div>
+                </li>
+                <li id="stepIndicator2" class="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800 transition">
+                    <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-400 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-zinc-300 truncate">Text prüfen & korrigieren</p>
+                        <p class="text-[11px] text-zinc-500 truncate">Unklare Wörter klären</p>
+                    </div>
+                </li>
+                <li id="stepIndicator3" class="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800 transition">
+                    <span class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-400 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-zinc-300 truncate">Aufsatz-Feedback</p>
+                        <p class="text-[11px] text-zinc-500 truncate">Bewertung & Tipps</p>
+                    </div>
+                </li>
+            </ol>
+        </nav>
+
+        <!-- SCHRITT 1: Foto Upload & Handschrift-Erkennung -->
+        <section id="sectionStep1" class="bg-zinc-950 rounded-2xl border border-zinc-800/90 overflow-hidden no-print">
+            <div class="p-5 sm:p-6 border-b border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Schritt 1</span>
+                    <h1 class="text-lg sm:text-xl font-bold text-white">Handschriftlichen Aufsatz fotografieren oder hochladen</h1>
+                </div>
+                <button onclick="loadDemoHandwriting()" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition cursor-pointer shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-cyan-400"></i>
+                    <span>Demo-Handschrift testen</span>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6">
+                <!-- Dropzone -->
+                <div id="dropZone" class="relative border-2 border-dashed border-zinc-800 hover:border-indigo-500/70 rounded-2xl p-6 sm:p-10 text-center bg-zinc-900/50 transition cursor-pointer" onclick="document.getElementById('fileInput').click()">
+                    <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="handleFileSelect(event)">
+                    
+                    <div id="uploadPrompt" class="space-y-3">
+                        <div class="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto text-2xl">
+                            <i class="fa-solid fa-camera"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm sm:text-base font-semibold text-zinc-100">Foto(s) hier hineinziehen oder antippen zum Auswählen</p>
+                            <p class="text-xs text-zinc-400 mt-1">Unterstützt mehrere Seiten (JPG, PNG, WEBP) – auch bei sehr schwieriger Schüler-Handschrift</p>
+                        </div>
+                        <div class="inline-flex flex-wrap justify-center gap-2 pt-2 text-[11px] text-zinc-400">
+                            <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800"><i class="fa-regular fa-sun text-amber-400 mr-1"></i>Gutes Licht nutzen</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800"><i class="fa-solid fa-crop-simple text-indigo-400 mr-1"></i>Blatt gerade fotografieren</span>
+                        </div>
+                    </div>
+
+                    <!-- Bildvorschau nach Auswahl (unterstützt 1 oder mehrere Seiten) -->
+                    <div id="imagePreviewContainer" class="hidden space-y-4" onclick="event.stopPropagation()">
+                        <div id="previewGallery" class="flex flex-wrap items-center justify-center gap-3 max-h-80 overflow-y-auto p-2 rounded-xl border border-zinc-800 bg-black/60">
+                            <img id="previewImage" src="" alt="Vorschau des hochgeladenen Aufsatzes" class="max-h-72 w-auto object-contain rounded-lg border border-zinc-800">
+                        </div>
+                        <p id="pageCountLabel" class="text-xs text-zinc-400"></p>
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button onclick="document.getElementById('fileInput').click()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition cursor-pointer">
+                                <i class="fa-solid fa-image mr-1.5"></i>Andere Bilder wählen
+                            </button>
+                            <button id="recognizeBtn" onclick="recognizeHandwriting()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/60 transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-eye"></i>
+                                <span>Handschrift jetzt entziffern</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ladezustand Stufe 1 -->
+                <div id="ocrLoading" class="hidden mt-5 p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center gap-3.5">
+                    <div class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                    <div>
+                        <p class="text-sm font-bold text-indigo-200">NeoKI entziffert die Handschrift...</p>
+                        <p class="text-xs text-indigo-300/80">Wörter werden Zeile für Zeile gelesen und unsichere Stellen markiert.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCHRITT 2: Erkannten Text prüfen & korrigieren -->
+        <section id="sectionStep2" class="bg-zinc-950 rounded-2xl border border-zinc-800/90 overflow-hidden no-print">
+            <div class="p-5 sm:p-6 border-b border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Schritt 2</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-white">Erkannte Handschrift prüfen & korrigieren</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyRecognizedText()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition cursor-pointer">
+                        <i class="fa-regular fa-copy mr-1"></i>Text kopieren
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-4">
+                <!-- Hinweis-Box für [unklar: ...] Markierungen -->
+                <div id="unclearAlert" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+                        <div class="text-xs sm:text-sm text-amber-100">
+                            <p class="font-bold">NeoKI hat unsichere Wörter markiert:</p>
+                            <p class="text-amber-200/80 mt-0.5">Stellen mit <code class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs">[unklar: ...]</code> konnten wegen sehr schwieriger Schrift nicht zu 100 % sicher gelesen werden. Bitte korrigiere sie kurz im Textfeld unten, damit die Bewertung fair bleibt!</p>
+                        </div>
+                    </div>
+                    <div id="unclearTagsList" class="flex flex-wrap gap-1.5 pt-1 pl-6"></div>
+                </div>
+
+                <!-- Editierbares Textfeld im dunklen Linien-Look -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="recognizedTextArea" class="text-xs font-semibold text-zinc-400">
+                            Erkannter Aufsatztext (du kannst hier auch direkt einen Text eintippen oder anpassen):
+                        </label>
+                        <span id="wordCountBadge" class="text-xs font-medium text-zinc-400">0 Wörter</span>
+                    </div>
+                    <textarea id="recognizedTextArea" rows="9" oninput="handleTextEdit()" placeholder="Hier erscheint der entzifferte Aufsatz aus deinem Foto. Alternativ kannst du hier auch direkt einen Aufsatz hineinkopieren..." class="w-full rounded-xl border border-zinc-800 paper-texture px-4 py-3 text-sm sm:text-base text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                </div>
+
+                <!-- Einstellungen für die Aufsatz-Analyse -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div>
+                        <label for="essayType" class="block text-xs font-bold text-zinc-300 mb-1.5">
+                            <i class="fa-solid fa-book-open text-indigo-400 mr-1"></i>Aufsatzform wählen
+                        </label>
+                        <select id="essayType" class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Erörterung">Erörterung (Pro & Contra / Argumentation)</option>
+                            <option value="Inhaltsangabe">Inhaltsangabe (Sachtext / Kurzgeschichte)</option>
+                            <option value="Interpretation">Gedicht- / Textinterpretation</option>
+                            <option value="Charakterisierung">Charakterisierung einer literarischen Figur</option>
+                            <option value="Freier Aufsatz / Erzählung">Freier Aufsatz / Erzählung / Bericht</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="gradeLevel" class="block text-xs font-bold text-zinc-300 mb-1.5">
+                            <i class="fa-solid fa-graduation-cap text-cyan-400 mr-1"></i>Klassenstufe
+                        </label>
+                        <select id="gradeLevel" class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Klasse 5–6">Klasse 5–6 (Unterstufe)</option>
+                            <option value="Klasse 7–8">Klasse 7–8 (Mittelstufe Einstieg)</option>
+                            <option value="Klasse 9–10" selected>Klasse 9–10 (Mittelstufe / Abschluss)</option>
+                            <option value="Oberstufe (Klasse 11–13)">Oberstufe (Klasse 11–13 / Abitur-Niveau)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Start-Button für Stufe 2 -->
+                <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <p class="text-xs text-zinc-400">
+                        <i class="fa-solid fa-shield-halved text-cyan-400 mr-1"></i>
+                        NeoKI gibt hilfreiche Tipps und schreibt den Aufsatz nicht einfach komplett um.
+                    </p>
+                    <button id="analyzeBtn" onclick="analyzeEssay()" class="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white shadow-lg shadow-indigo-950/60 transition flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                        <i class="fa-solid fa-spell-check"></i>
+                        <span>Aufsatz jetzt bewerten lassen</span>
+                    </button>
+                </div>
+
+                <!-- Ladezustand Stufe 2 -->
+                <div id="analysisLoading" class="hidden mt-4 p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center gap-3.5">
+                    <div class="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                    <div>
+                        <p class="text-sm font-bold text-cyan-200">NeoKI analysiert den Aufsatz...</p>
+                        <p class="text-xs text-cyan-300/80">Aufbau, Argumentation, Ausdruck und Rechtschreibung werden geprüft.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCHRITT 3: Strukturiertes Aufsatz-Feedback -->
+        <section id="sectionStep3" class="hidden space-y-6 print-full">
+            <div class="bg-zinc-950 rounded-2xl border border-zinc-800/90 p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800/80 pb-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Schritt 3 – Auswertung</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white">NeoKI Aufsatz-Feedback</h2>
+                        <p id="feedbackMeta" class="text-xs text-zinc-400 mt-0.5"></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <button onclick="copyFullFeedback()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition cursor-pointer">
+                            <i class="fa-regular fa-clipboard mr-1.5"></i>Feedback kopieren
+                        </button>
+                        <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition cursor-pointer">
+                            <i class="fa-solid fa-print mr-1.5"></i>Drucken / PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Gesamteindruck & Motivation Karte -->
+                <div class="mt-5 p-5 rounded-2xl bg-gradient-to-br from-indigo-950/60 via-zinc-900 to-cyan-950/40 border border-indigo-500/30">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-star"></i>
+                        </div>
+                        <div class="space-y-1.5 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="font-bold text-base text-white">Stärken & Gesamteindruck</h3>
+                                <span id="feedbackTendency" class="px-3 py-1 rounded-full text-xs font-bold bg-black/70 text-cyan-300 border border-cyan-500/30"></span>
+                            </div>
+                            <p id="feedbackOverall" class="text-sm text-zinc-200 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Hauptkriterien im Raster -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                    <!-- Aufbau & Struktur -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-2">
+                        <div class="flex items-center gap-2 text-indigo-400 font-bold text-sm">
+                            <i class="fa-solid fa-layer-group"></i>
+                            <h3>Aufbau & Struktur</h3>
+                        </div>
+                        <p id="feedbackStructure" class="text-sm text-zinc-300 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Inhalt & Argumentation -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-2">
+                        <div class="flex items-center gap-2 text-cyan-400 font-bold text-sm">
+                            <i class="fa-solid fa-lightbulb"></i>
+                            <h3>Inhalt & Argumentation</h3>
+                        </div>
+                        <p id="feedbackContent" class="text-sm text-zinc-300 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Sprache, Ausdruck & Stil -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-2">
+                        <div class="flex items-center gap-2 text-purple-400 font-bold text-sm">
+                            <i class="fa-solid fa-pen-nib"></i>
+                            <h3>Sprache, Ausdruck & Stil</h3>
+                        </div>
+                        <p id="feedbackStyle" class="text-sm text-zinc-300 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Rechtschreibung & Zeichensetzung -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-2">
+                        <div class="flex items-center gap-2 text-rose-400 font-bold text-sm">
+                            <i class="fa-solid fa-spell-check"></i>
+                            <h3>Rechtschreibung & Zeichensetzung</h3>
+                        </div>
+                        <div id="feedbackGrammar" class="text-sm text-zinc-300 leading-relaxed space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- 3 Konkrete Tipps für den nächsten Aufsatz -->
+                <div class="mt-5 p-5 rounded-2xl bg-cyan-950/25 border border-cyan-500/30">
+                    <h3 class="font-bold text-sm sm:text-base text-cyan-200 flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-rocket text-cyan-400"></i>
+                        <span>3 konkrete Tipps für deinen nächsten Aufsatz</span>
+                    </h3>
+                    <ol id="feedbackTips" class="space-y-2.5 text-sm text-zinc-200"></ol>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer mit Datenschutz-Tipp -->
+    <footer class="bg-zinc-950 border-t border-zinc-800/90 mt-12 py-5 px-4 sm:px-6 no-print">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-white">NeoKI</span>
+                <span>•</span>
+                <span>KI-Assistent für Aufsätze & Handschrift</span>
+            </div>
+            <div class="flex items-center gap-2 text-center sm:text-right bg-zinc-900 px-3 py-1.5 rounded-lg border border-zinc-800">
+                <i class="fa-solid fa-user-shield text-indigo-400"></i>
+                <span><strong>Datenschutz-Tipp:</strong> Bitte lade keine echten Klarnamen hoch, sondern nutze Kürzel oder decke Namen vor dem Fotografieren ab.</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Verstecktes Canvas zur Generierung einer realistischen Demo-Handschrift -->
+    <canvas id="demoCanvas" width="900" height="520" class="hidden"></canvas>
+
+    <script>
+        // =========================================================================
+        // 1. GLOBALE ZUSTANDSVARIABLEN & KONFIGURATION
+        // =========================================================================
+        const apiKey = "AQ.Ab8RN6ITcGr_vjP0a3PgPchcgaNwKvqpV_JAOH-66OFRTSCEpw";
+        const GEMINI_MODEL = "gemini-2.5-flash";
+
+        // Lehrer-Passwort-Konfiguration (SHA-256 Hash von "LEHRER2026" oder Klartext-Fallback)
+// ... existing code ... -->
+        // Exponential Backoff für zuverlässige API-Aufrufe (unterstützt Vertex AI Express AQ.-Keys & AIza-Keys)
+        async function callGeminiWithBackoff(payload, maxRetries = 4) {
+            if (!apiKey || !apiKey.trim()) {
+                throw new Error("Kein API-Schlüssel konfiguriert. Bitte trage deinen API-Key im Code ein.");
+            }
+
+            const cleanKey = apiKey.trim();
+            const isVertexExpressKey = cleanKey.startsWith("AQ.");
+            const url = isVertexExpressKey
+                ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(cleanKey)}`
+                : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+            // Sicherstellen, dass jeder Eintrag in contents explizit "role": "user" setzt (Pflicht für Vertex AI)
+            const normalizedPayload = {
+                ...payload,
+                contents: (payload.contents || []).map(entry => ({
+                    role: entry.role || "user",
+                    parts: entry.parts
+                }))
+            };
+
+            let delay = 1000;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(normalizedPayload)
+                    });
+
+                    if (!response.ok) {
+                        const errText = await response.text();
+                        let parsedMessage = errText;
+                        try {
+                            const errJson = JSON.parse(errText);
+                            parsedMessage = errJson?.error?.message || errText;
+                        } catch (_) {}
+
+                        // Nur bei temporären Rate-Limits / Server-Überlastung erneut versuchen
+                        if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2;
+                            continue;
+                        }
+
+                        throw new Error(`HTTP ${response.status}: ${parsedMessage}`);
+                    }
+
+                    return await response.json();
+                } catch (err) {
+                    const isHttpError = err.message && err.message.startsWith("HTTP ");
+                    if (isHttpError || attempt === maxRetries) {
+                        throw err;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+// ... existing code ... -->
+                document.getElementById("sectionStep2").scrollIntoView({ behavior: "smooth", block: "start" });
+                showToast("Handschrift erfolgreich entziffert! Bitte prüfe kurz den Text.", "success");
+            } catch (error) {
+                console.error("HTR Fehler:", error);
+                showToast(`Fehler beim Lesen der Handschrift (${error.message || "Verbindungsproblem"}).`, "error");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove("opacity-60", "cursor-not-allowed");
+// ... existing code ... -->
+                section3.scrollIntoView({ behavior: "smooth", block: "start" });
+                showToast("Aufsatz-Feedback von NeoKI ist fertig!", "success");
+            } catch (error) {
+                console.error("Analyse Fehler:", error);
+                showToast(`Fehler bei der Aufsatz-Bewertung (${error.message || "Verbindungsproblem"}).`, "error");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove("opacity-60", "cursor-not-allowed");
+// ... existing code ... -->
